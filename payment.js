@@ -3,51 +3,59 @@
   const UPI_ID = "ranjitmaji133-2@okaxis";
   const PAYEE = "Maa Manasa Engineering Works";
 
-  function addPayButton() {
-    const area = document.getElementById("pvb");
-    if (!area || document.getElementById("directPayBtn")) return;
+  function addPayButton(bill) {
+    const preview = document.getElementById("pv");
+    if (!preview || !bill) return;
 
-    const btn = document.createElement("button");
-    btn.id = "directPayBtn";
-    btn.className = "b bg";
-    btn.type = "button";
-    btn.textContent = "Pay Now";
+    let btn = document.getElementById("directPayBtn");
+
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.id = "directPayBtn";
+      btn.type = "button";
+      btn.textContent = "Pay Now";
+      btn.style.cssText =
+        "background:#087f5b;color:white;border:0;border-radius:8px;padding:12px 20px;font-weight:bold;margin:8px;";
+
+      const paidBtn = document.getElementById("wPaid");
+      if (paidBtn && paidBtn.parentNode) {
+        paidBtn.parentNode.insertBefore(btn, paidBtn.nextSibling);
+      } else {
+        preview.appendChild(btn);
+      }
+    }
 
     btn.onclick = function () {
-      const bill = document.querySelector("#pvbox .tot");
-      if (!bill) return alert("Bill not found");
+      const amount = Number(window.due(bill));
 
-      const amounts = bill.innerText.match(/₹\s*[\d,]+(?:\.\d{1,2})?/g);
-      if (!amounts || !amounts.length) {
-        return alert("Balance amount not found");
+      if (!Number.isFinite(amount) || amount <= 0) {
+        alert("No balance due.");
+        return;
       }
-
-      const amount = Number(
-        amounts[amounts.length - 1].replace(/[₹,\s]/g, "")
-      );
-
-      if (!amount || amount <= 0) {
-        return alert("No balance due");
-      }
-
-      const billText = document.querySelector("#pvbox .meta");
-      const billNo = billText
-        ? (billText.innerText.match(/MM-\d{6}-\d+/) || [""])[0]
-        : "";
 
       const params = new URLSearchParams({
         pa: UPI_ID,
         pn: PAYEE,
         am: amount.toFixed(2),
         cu: "INR",
-        tn: "Bill " + billNo
+        tn: "Bill " + (bill.no || "")
       });
 
       window.location.href = "upi://pay?" + params.toString();
     };
-
-    area.insertBefore(btn, area.children[2] || null);
   }
 
-  document.addEventListener("DOMContentLoaded", addPayButton);
+  document.addEventListener("DOMContentLoaded", function () {
+    const originalOpenPv = window.openPv;
+
+    if (typeof originalOpenPv !== "function") {
+      console.error("openPv function not found");
+      return;
+    }
+
+    window.openPv = function (bill) {
+      originalOpenPv(bill);
+      addPayButton(bill);
+    };
+  });
 })();
